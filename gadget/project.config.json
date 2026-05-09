@@ -1,0 +1,10 @@
+{
+  "miniprogramRoot": "./",
+  "projectname": "holiday-block",
+  "appid": "cli_a974224c3078ded0",
+  "compileType": "miniprogram",
+  "setting": {
+    "es6": true,
+    "minified": false
+  }
+}

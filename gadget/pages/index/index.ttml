@@ -1,0 +1,3 @@
+<view class="container">
+  <web-view src="https://discussion-monsters-florist-keith.trycloudflare.com/"></web-view>
+</view>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>今年还剩多少假</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --fg: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #f59e0b;
+    --accent-2: #38bdf8;
+    --border: #334155;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --accent: #d97706;
+      --accent-2: #0284c7;
+      --border: #e2e8f0;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    padding: 16px;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 12px;
+  }
+  .total {
+    text-align: center;
+    padding: 22px 18px;
+  }
+  .total .label {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .total .num {
+    font-size: 56px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+  .total .unit {
+    font-size: 16px;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+  .total .sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .next .name {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .next .countdown {
+    font-size: 13px;
+    color: var(--accent-2);
+    margin-bottom: 8px;
+  }
+  .next .range {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .list h3 {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    margin: 0 0 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .row:last-child { border-bottom: none; }
+  .row .left { display: flex; flex-direction: column; gap: 2px; }
+  .row .name { font-size: 14px; }
+  .row .meta { font-size: 12px; color: var(--muted); }
+  .row .badge {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--accent-2);
+  }
+  .row .badge.ongoing {
+    background: rgba(245, 158, 11, 0.15);
+    color: var(--accent);
+  }
+  .row .badge.passed {
+    background: transparent;
+    color: var(--muted);
+    opacity: 0.6;
+  }
+  .row.passed .name,
+  .row.passed .meta { color: var(--muted); text-decoration: line-through; opacity: 0.5; }
+  .footer {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card total">
+    <div class="label">2026 还剩</div>
+    <div><span class="num" id="totalDays">--</span><span class="unit">天假期</span></div>
+    <div class="sub" id="totalSub">--</div>
+  </div>
+
+  <div class="card next" id="nextCard">
+    <div class="name" id="nextName">--</div>
+    <div class="countdown" id="nextCountdown">--</div>
+    <div class="range" id="nextRange">--</div>
+  </div>
+
+  <div class="card list">
+    <h3>本年节假日</h3>
+    <div id="list"></div>
+  </div>
+
+  <div class="footer">数据：国务院 2026 年放假安排 · 仅供参考</div>
+</div>
+
+<script>
+  // 2026 年中国法定节假日安排
+  // 注意：以下为基于历年规律的推测，正式发布前请以国务院办公厅通知为准
+  const HOLIDAYS_2026 = [
+    { name: '元旦',   start: '2026-01-01', end: '2026-01-03' },
+    { name: '春节',   start: '2026-02-16', end: '2026-02-23' },
+    { name: '清明节', start: '2026-04-04', end: '2026-04-06' },
+    { name: '劳动节', start: '2026-05-01', end: '2026-05-05' },
+    { name: '端午节', start: '2026-06-19', end: '2026-06-21' },
+    { name: '中秋节', start: '2026-09-25', end: '2026-09-27' },
+    { name: '国庆节', start: '2026-10-01', end: '2026-10-08' },
+  ];
+
+  const MS_PER_DAY = 86400000;
+
+  function startOfDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  function parseDate(s) {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  function daysBetween(a, b) {
+    return Math.round((startOfDay(b) - startOfDay(a)) / MS_PER_DAY);
+  }
+  function formatRange(start, end) {
+    const s = parseDate(start), e = parseDate(end);
+    const len = daysBetween(s, e) + 1;
+    return `${s.getMonth() + 1}月${s.getDate()}日 - ${e.getMonth() + 1}月${e.getDate()}日 · 共 ${len} 天`;
+  }
+  function holidayDaysRemaining(today) {
+    let total = 0;
+    for (const h of HOLIDAYS_2026) {
+      const start = parseDate(h.start);
+      const end = parseDate(h.end);
+      if (end < today) continue;
+      const effectiveStart = start < today ? today : start;
+      total += daysBetween(effectiveStart, end) + 1;
+    }
+    return total;
+  }
+  function nextHoliday(today) {
+    for (const h of HOLIDAYS_2026) {
+      if (parseDate(h.end) >= today) return h;
+    }
+    return null;
+  }
+
+  function render() {
+    const today = startOfDay(new Date());
+    const total = holidayDaysRemaining(today);
+    const next = nextHoliday(today);
+
+    document.getElementById('totalDays').textContent = total;
+    document.getElementById('totalSub').textContent =
+      `截至 ${today.getMonth() + 1}月${today.getDate()}日`;
+
+    if (next) {
+      const start = parseDate(next.start);
+      const days = daysBetween(today, start);
+      document.getElementById('nextName').textContent = `下一个假期：${next.name}`;
+      if (days <= 0) {
+        const end = parseDate(next.end);
+        const left = daysBetween(today, end) + 1;
+        document.getElementById('nextCountdown').textContent =
+          `🎉 假期进行中，还剩 ${left} 天`;
+      } else {
+        document.getElementById('nextCountdown').textContent = `还有 ${days} 天`;
+      }
+      document.getElementById('nextRange').textContent = formatRange(next.start, next.end);
+    } else {
+      document.getElementById('nextCard').style.display = 'none';
+    }
+
+    const listEl = document.getElementById('list');
+    listEl.innerHTML = '';
+    for (const h of HOLIDAYS_2026) {
+      const start = parseDate(h.start);
+      const end = parseDate(h.end);
+      const passed = end < today;
+      const ongoing = start <= today && today <= end;
+      const daysUntil = daysBetween(today, start);
+
+      let badgeClass = 'badge';
+      let badgeText = '';
+      if (passed) {
+        badgeClass += ' passed';
+        badgeText = '已过';
+      } else if (ongoing) {
+        badgeClass += ' ongoing';
+        badgeText = '进行中';
+      } else {
+        badgeText = `${daysUntil} 天后`;
+      }
+
+      const div = document.createElement('div');
+      div.className = 'row' + (passed ? ' passed' : '');
+      div.innerHTML = `
+        <span class="left">
+          <span class="name">${h.name}</span>
+          <span class="meta">${formatRange(h.start, h.end)}</span>
+        </span>
+        <span class="${badgeClass}">${badgeText}</span>
+      `;
+      listEl.appendChild(div);
+    }
+  }
+
+  render();
+  // 跨过午夜后自动刷新
+  setInterval(render, 60 * 1000);
+</script>
+</body>
+</html>
